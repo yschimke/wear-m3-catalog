@@ -91,7 +91,7 @@ on the Maven branch says — this snippet is pinned rather than a range, so chec
 assuming the number here is current.
 
 These are Kotlin Multiplatform publications, so that one coordinate resolves the `-wasm-js` variant
-by itself. Built against **Kotlin 2.4.10** and **Compose Multiplatform 1.12.0**; a consumer on a
+by itself. Built against **Kotlin 2.4.21** and **Compose Multiplatform 1.13.0**; a consumer on a
 different Kotlin needs a matching klib ABI, so bump both together.
 
 **Two targets are published: `wasmJs` and `jvm`.** wasm is what the port exists for. The JVM target

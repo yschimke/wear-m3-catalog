@@ -16,6 +16,8 @@
 
 package androidx.wear.compose.material3
 
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -54,6 +56,13 @@ class AnimatedTextTest {
 
         /** Ahead of any other test in the module — `deviceFontFamily` caches by name. */
         val installed: Boolean = ee.schimke.wearcmp.fonts.installBundledWearFonts()
+
+        init {
+            // CMP 1.13 decouples ui-text from Skiko until a Compose scene or test host registers
+            // the Skiko backend; this unit test calls createFontFamilyResolver() directly.
+            @OptIn(InternalComposeUiApi::class)
+            registerSkikoComposeImplementation()
+        }
 
         val Thin = FontVariation.Settings(FontVariation.weight(100))
         val Black = FontVariation.Settings(FontVariation.weight(1000))
