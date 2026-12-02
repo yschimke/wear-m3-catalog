@@ -1,6 +1,6 @@
 [versions]
-kotlin = "2.4.10"
-compose = "1.12.0"
+kotlin = "2.4.21"
+compose = "1.13.0"
 androidx-annotation = "1.10.0"
 androidx-collection = "1.6.0"
 androidx-graphics-shapes = "1.1.0"
@@ -23,8 +23,8 @@ androidx-collection = { module = "androidx.collection:collection", version.ref =
 androidx-graphics-shapes = { module = "androidx.graphics:graphics-shapes", version.ref = "androidx-graphics-shapes" }
 
 # Skia, through the same skiko build Compose Multiplatform renders with. Declared so `skikoMain`
-# can name it; the version is pinned to what CMP 1.12.0 resolves, and moves with it.
-skiko = { module = "org.jetbrains.skiko:skiko", version = "0.150.1" }
+# can name it; the version is pinned to what CMP 1.13.0 resolves, and moves with it.
+skiko = { module = "org.jetbrains.skiko:skiko", version = "0.156.1" }
 
 # The date and time types the two pickers are written against. `java.time` is JVM-only; this is the
 # multiplatform library with the same shapes, and it publishes a wasmJs target.
