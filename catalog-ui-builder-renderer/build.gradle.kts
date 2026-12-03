@@ -99,10 +99,11 @@ val uiBuilderCheckout =
 
 val runtimeAssets =
   tasks.register<Sync>("runtimeAssets") {
-    dependsOn("wasmJsDevelopmentExecutableCompileSync", "processSkikoRuntimeForKWasm")
+    // Compose Multiplatform 1.13 renamed 1.12's `processSkikoRuntimeForKWasm` and its output.
+    dependsOn("wasmJsDevelopmentExecutableCompileSync", "unpackSkikoRuntimeForWasmJs")
     dependsOn("wasmJsProcessResources")
     from(layout.buildDirectory.dir("compileSync/wasmJs/main/developmentExecutable/kotlin"))
-    from(layout.buildDirectory.dir("compose/skiko-runtime-processed-wasmjs")) {
+    from(layout.buildDirectory.dir("compose/skiko-wasmJs-runtime")) {
       include("skiko.mjs", "skiko.wasm")
     }
     from(layout.buildDirectory.dir("kotlin-multiplatform-resources/aggregated-resources/wasmJs"))
