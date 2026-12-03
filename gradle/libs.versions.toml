@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ktfmt = "0.29.0"
 ktfmt-cli = "0.64"
 agp = "9.5.3"
@@ -17,7 +17,7 @@ androidx-emoji2 = "1.7.0"
 # The mobile Compose BOM supplies `androidx.compose.ui`, the preview tooling and — see
 # `catalog/build.gradle.kts` — `androidx.compose.material3.MaterialShapes`, which is where the 35
 # shapes on the kit's Shapes page actually live. Wear Compose has no shape library of its own.
-compose-bom = "2026.11.01"
+compose-bom = "2026.12.00"
 
 # The CMP Wear port — Wear Compose Material 3 / Foundation recompiled for Compose Multiplatform,
 # published to the `wear-compose-cmp-maven` branch of yschimke/wear-m3-catalog-out (see `settings.gradle.kts` for
@@ -28,18 +28,18 @@ compose-bom = "2026.11.01"
 # `:catalog` resolves this in `commonMain` ONLY. Every `android` configuration substitutes it back
 # to `wear-compose` below, so the Robolectric renders — the published kit rendition — are drawn by
 # the real AndroidX library, not by the port.
-wearcmp-port = "1.7.1-cmp02"
+wearcmp-port = "1.7.1-cmp03"
 
 # Compose Multiplatform. `commonMain` compiles against the JetBrains runtime/foundation/ui, which
 # resolve to the androidx artifacts on the android target — same FQNs, so the port and the AARs are
 # interchangeable at the source level, which is what makes one set of component bodies possible.
-compose-multiplatform = "1.12.2"
+compose-multiplatform = "1.13.0"
 
 # CMP Material 3, pinned FORWARD of the `compose-multiplatform` line above for exactly the reason
 # `compose-material3` below is pinned forward of the BOM: `MaterialShapes` / `RoundedPolygon.toShape`
 # are expressive-experimental and land only on the 1.12.0-alpha line. The two pins are the same
 # decision expressed once per flavour and must move together.
-compose-multiplatform-material3 = "1.12.0-alpha03"
+compose-multiplatform-material3 = "1.13.0"
 
 # Mobile Material 3, pinned FORWARD of the BOM (which carries 1.4.0) solely for `MaterialShapes`
 # and `RoundedPolygon.toShape()` — the expressive shape library, added on the 1.5.0-alpha line and
