@@ -586,3 +586,10 @@ component that compiles but is not discovered vanishes from the sheet silently.
 - Let Gradle daemon reuse happen by default; `build-brief` strips explicit `--daemon` and `--no-daemon` overrides rather than forcing daemon-off behavior.
 - Preserve the raw log path from `build-brief` output when handing build failures to another tool or agent.
 <!-- build-brief:instructions:end -->
+
+## Review guidelines
+
+- **Do not report commit author, committer or `Co-authored-by:` findings.** Your review sandbox
+  applies the pull request as a new commit under your own identity (`Codex <codex@openai.com>`),
+  so any identity you read from a local `git log` is yours, not the author's. Attribution is
+  enforced by the `No Agent Attribution` CI gate; leave it out of reviews entirely.
