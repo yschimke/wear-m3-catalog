@@ -31,7 +31,7 @@ jobs:
         # The handoff comes from the PR's run, so keep only digits before writing an output; the
         # apply action still checks the number against the workflow_run head.
         run: echo "number=$(tr -cd 0-9 < _compose_preview_handoff/_pr_number)" >> "$GITHUB_OUTPUT"
-      - uses: yschimke/compose-ai-tools/.github/actions/apply@5ac13d17cfc44434b1a886cd68aba05cd1bbda4f # v2.112.0
+      - uses: yschimke/compose-ai-tools/.github/actions/apply@49d10418c5cd25c2cb4fe812d40e0a335cf86d0d # v2.113.0
         with:
           phase: publish
           pr-number: ${{ steps.pr.outputs.number }}
