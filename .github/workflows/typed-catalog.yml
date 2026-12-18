@@ -151,7 +151,7 @@ jobs:
     needs: validate
     permissions:
       contents: read
-    uses: yschimke/compose-ai-tools/.github/workflows/typed-catalog-artifacts-reusable.yml@49d10418c5cd25c2cb4fe812d40e0a335cf86d0d # v2.113.0
+    uses: yschimke/compose-ai-tools/.github/workflows/typed-catalog-artifacts-reusable.yml@a36d5366625389adfebe0ee6a0ad99722437ff4d # v2.113.2
     with:
       system: wear-m3-typed-pilot
       artifact: wear-m3-typed-pilot-inputs
