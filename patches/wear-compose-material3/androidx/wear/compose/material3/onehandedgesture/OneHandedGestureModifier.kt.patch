@@ -15,8 +15,8 @@
 -import androidx.compose.ui.platform.LocalView
  import androidx.compose.ui.unit.IntSize
  import androidx.wear.compose.foundation.LocalScreenIsActive
- 
-@@ -224,7 +222,11 @@
+ import kotlin.coroutines.cancellation.CancellationException
+@@ -229,7 +227,11 @@
  
      private var gestureManager: OneHandedGestureManager? = null
      private var localScreenIsActive = false
@@ -29,7 +29,7 @@
      private var hapticFeedback: HapticFeedback? = null
      private var size: IntSize = IntSize.Zero
      private var isEnabled = true
-@@ -236,10 +238,10 @@
+@@ -263,10 +265,10 @@
      override fun onObservedReadsChanged() = updateCompositionLocals(true)
  
      override fun onDetach() {
@@ -42,38 +42,33 @@
          hapticFeedback = null
      }
  
-@@ -264,33 +266,40 @@
+@@ -284,7 +286,6 @@
+     ) {
+         val oldConfig = gestureConfiguration
+         val oldGestureManager = gestureManager
+-        val oldView = currentView
+         val oldIsEnabled = isEnabled
+         // Check if the registration changed before overwriting with the new values
+         val registrationChanged =
+@@ -306,27 +307,32 @@
+         updateCompositionLocals(false)
  
          val managerChanged = oldGestureManager != gestureManager
-         if (!isEnabled || managerChanged) {
--            unregisterGesture(oldGestureManager, currentView, oldConfig)
+-        val viewChanged = oldView != currentView
+-        if (!isEnabled || managerChanged || viewChanged) {
+-            unregisterGesture(oldGestureManager, oldView, oldConfig)
++        if (!isEnabled || managerChanged) {
 +            unregisterGesture(oldGestureManager, registration)
 +            registration = null
          }
  
          if (isEnabled && isAttached) {
-             if (managerChanged || !wasEnabled) {
--                registerGesture(
--                    gestureManager,
--                    currentView,
--                    hapticFeedback,
--                    gestureConfiguration,
--                    newEnabledInAmbient,
--                    onGestureLabel,
--                    onGestureAvailable,
--                    onGesture,
--                )
-+                registration =
-+                    registerGesture(
-+                        gestureManager,
-+                        hapticFeedback,
-+                        gestureConfiguration,
-+                        newEnabledInAmbient,
-+                        onGestureLabel,
-+                        onGestureAvailable,
-+                        onGesture,
-+                    )
-             } else {
+-            if (managerChanged || viewChanged || !oldIsEnabled) {
+-                registerGesture(gestureManager, currentView, hapticFeedback)
++            if (managerChanged || !oldIsEnabled) {
++                registration = registerGesture(gestureManager, hapticFeedback)
+             } else if (registrationChanged) {
+-                // The registration details changed, so the registered gesture must be updated.
 -                currentView?.let { view ->
 -                    gestureManager?.updateGesture(
 -                        view,
@@ -81,8 +76,8 @@
 -                        newConfig,
 -                        newEnabledInAmbient,
 -                        newOnGestureLabel,
--                        newOnGestureAvailable,
--                        newOnGesture,
+-                        handleGestureAvailable,
+-                        handleGesture,
 -                    )
 -                }
 +                // `oldConfig` is not passed: it is whatever the registration was made with.
@@ -96,60 +91,39 @@
 +                            gestureConfiguration = newConfig,
 +                            enabledInAmbient = newEnabledInAmbient,
 +                            onGestureLabel = newOnGestureLabel,
-+                            onGestureAvailable = newOnGestureAvailable,
-+                            onGesture = newOnGesture,
++                            onGestureAvailable = handleGestureAvailable,
++                            onGesture = handleGesture,
 +                            isActive = { localScreenIsActive },
 +                            size = { size },
 +                        )
 +                    }
              }
-         }
- 
-@@ -304,22 +313,21 @@
+             // Otherwise only the callbacks or the interaction source changed, which
+             // handleGestureAvailable and handleGesture already pick up.
+@@ -337,15 +343,13 @@
+         if (!isAttached) return
  
          observeReads {
+-            val oldView = currentView
              localScreenIsActive = currentValueOf(LocalScreenIsActive)
 -            currentView = currentValueOf(LocalView)
              hapticFeedback = currentValueOf(LocalHapticFeedback)
              isEnabled = currentValueOf(LocalOneHandedGestureEnabled)
              val newGestureManager = currentValueOf(LocalOneHandedGestureManager)
              if (reregister) {
--                unregisterGesture(gestureManager, currentView!!, gestureConfiguration)
--                registerGesture(
--                    newGestureManager,
--                    currentView,
--                    hapticFeedback,
--                    gestureConfiguration,
--                    enabledInAmbient,
--                    onGestureLabel,
--                    onGestureAvailable,
--                    onGesture,
--                )
+-                unregisterGesture(gestureManager, oldView, gestureConfiguration)
+-                registerGesture(newGestureManager, currentView, hapticFeedback)
 +                unregisterGesture(gestureManager, registration)
-+                registration =
-+                    registerGesture(
-+                        newGestureManager,
-+                        hapticFeedback,
-+                        gestureConfiguration,
-+                        enabledInAmbient,
-+                        onGestureLabel,
-+                        onGestureAvailable,
-+                        onGesture,
-+                    )
++                registration = registerGesture(newGestureManager, hapticFeedback)
              }
              gestureManager = newGestureManager
          }
-@@ -327,18 +335,16 @@
+@@ -353,13 +357,11 @@
  
      private fun registerGesture(
          manager: OneHandedGestureManager?,
 -        view: View?,
          haptic: HapticFeedback?,
-         gestureConfiguration: OneHandedGestureConfiguration,
-         enabledInAmbient: Boolean,
-         onGestureLabel: String?,
-         onGestureAvailable: () -> Unit,
-         onGesture: suspend (centerOffset: Offset) -> Unit,
 -    ) {
 -        if (!isEnabled || view == null || haptic == null) return
 -
@@ -162,7 +136,7 @@
              haptic = haptic,
              gestureConfiguration = gestureConfiguration,
              enabledInAmbient = enabledInAmbient,
-@@ -352,11 +358,10 @@
+@@ -373,11 +375,10 @@
  
      private fun unregisterGesture(
          manager: OneHandedGestureManager?,
