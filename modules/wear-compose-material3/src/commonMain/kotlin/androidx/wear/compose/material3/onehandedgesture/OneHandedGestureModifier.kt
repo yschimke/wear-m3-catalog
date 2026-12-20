@@ -34,6 +34,9 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntSize
 import androidx.wear.compose.foundation.LocalScreenIsActive
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * Registers a gesture handler.
@@ -140,16 +143,10 @@ public fun Modifier.oneHandedGesture(
         GestureElement(
             gestureConfiguration = gestureConfiguration,
             enabledInAmbient = enabledInAmbient,
+            interactionSource = interactionSource,
             onGestureLabel = onGestureLabel,
             onGestureAvailable = onGestureAvailable,
-            onGesture = { centerOffset ->
-                interactionSource?.let { source ->
-                    val press = PressInteraction.Press(centerOffset)
-                    source.emit(press)
-                    source.emit(PressInteraction.Release(press))
-                }
-                onGesture()
-            },
+            onGesture = onGesture,
         )
     )
 }
@@ -157,15 +154,17 @@ public fun Modifier.oneHandedGesture(
 private class GestureElement(
     val gestureConfiguration: OneHandedGestureConfiguration,
     val enabledInAmbient: Boolean,
+    val interactionSource: MutableInteractionSource?,
     val onGestureLabel: String?,
     val onGestureAvailable: () -> Unit,
-    val onGesture: suspend (centerOffset: Offset) -> Unit,
+    val onGesture: suspend () -> Unit,
 ) : ModifierNodeElement<GestureNode>() {
 
     override fun create() =
         GestureNode(
             gestureConfiguration,
             enabledInAmbient,
+            interactionSource,
             onGestureLabel,
             onGestureAvailable,
             onGesture,
@@ -175,6 +174,7 @@ private class GestureElement(
         node.updateGesture(
             gestureConfiguration,
             enabledInAmbient,
+            interactionSource,
             onGestureLabel,
             onGestureAvailable,
             onGesture,
@@ -187,12 +187,15 @@ private class GestureElement(
         properties["priority"] = gestureConfiguration.priority
         properties["gestureId"] = gestureConfiguration.gestureId
         properties["enabledInAmbient"] = enabledInAmbient
+        properties["interactionSource"] = interactionSource
     }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is GestureElement) return false
         return gestureConfiguration == other.gestureConfiguration &&
+            enabledInAmbient == other.enabledInAmbient &&
+            interactionSource == other.interactionSource &&
             onGestureLabel == other.onGestureLabel &&
             onGesture === other.onGesture &&
             onGestureAvailable === other.onGestureAvailable
@@ -201,6 +204,7 @@ private class GestureElement(
     override fun hashCode(): Int {
         var result = gestureConfiguration.hashCode()
         result = 31 * result + enabledInAmbient.hashCode()
+        result = 31 * result + (interactionSource?.hashCode() ?: 0)
         result = 31 * result + onGestureLabel.hashCode()
         result = 31 * result + onGesture.hashCode()
         result = 31 * result + onGestureAvailable.hashCode()
@@ -211,9 +215,10 @@ private class GestureElement(
 private class GestureNode(
     private var gestureConfiguration: OneHandedGestureConfiguration,
     private var enabledInAmbient: Boolean,
+    private var interactionSource: MutableInteractionSource?,
     private var onGestureLabel: String?,
     private var onGestureAvailable: () -> Unit,
-    private var onGesture: suspend (centerOffset: Offset) -> Unit,
+    private var onGesture: suspend () -> Unit,
 ) :
     Modifier.Node(),
     CompositionLocalConsumerModifierNode,
@@ -230,6 +235,28 @@ private class GestureNode(
     private var hapticFeedback: HapticFeedback? = null
     private var size: IntSize = IntSize.Zero
     private var isEnabled = true
+
+    /*
+     * The callbacks (onGesture, onGestureAvailable) are registered with the gesture manager.
+     * The callbacks are hoisted above the Modifier.oneHandedGesture, and the node's current values
+     * are read when invoking them. Updating the callbacks or interaction source does not trigger
+     * recomposition or re-register the gesture, so the gesture indicator is not re-shown.
+     */
+    private val handleGestureAvailable: () -> Unit = { onGestureAvailable() }
+
+    private val handleGesture: suspend (centerOffset: Offset) -> Unit = { centerOffset ->
+        interactionSource?.let { source ->
+            val press = PressInteraction.Press(centerOffset)
+            source.emit(press)
+            try {
+                source.emit(PressInteraction.Release(press))
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) { source.emit(PressInteraction.Cancel(press)) }
+                throw e
+            }
+        }
+        onGesture()
+    }
 
     override fun onAttach() {
         updateCompositionLocals(true)
@@ -252,13 +279,28 @@ private class GestureNode(
     fun updateGesture(
         newConfig: OneHandedGestureConfiguration,
         newEnabledInAmbient: Boolean,
+        newInteractionSource: MutableInteractionSource?,
         newOnGestureLabel: String?,
         newOnGestureAvailable: () -> Unit,
-        newOnGesture: suspend (centerOffset: Offset) -> Unit,
+        newOnGesture: suspend () -> Unit,
     ) {
         val oldConfig = gestureConfiguration
         val oldGestureManager = gestureManager
-        val wasEnabled = isEnabled
+        val oldIsEnabled = isEnabled
+        // Check if the registration changed before overwriting with the new values
+        val registrationChanged =
+            newConfig != oldConfig ||
+                newEnabledInAmbient != enabledInAmbient ||
+                newOnGestureLabel != onGestureLabel
+
+        // Store the new values first so that the callbacks and re-registration use the new values.
+        gestureConfiguration = newConfig
+        enabledInAmbient = newEnabledInAmbient
+        interactionSource = newInteractionSource
+        onGestureLabel = newOnGestureLabel
+        onGestureAvailable = newOnGestureAvailable
+        onGesture = newOnGesture
+
         /* Update local compositions here to handle node reparenting. onAttach is not sufficient as
          * it may trigger before the node is fully settled in its new composition context. Manually
          * syncing ensures we capture the correct providers after the tree has stabilized. */
@@ -271,18 +313,9 @@ private class GestureNode(
         }
 
         if (isEnabled && isAttached) {
-            if (managerChanged || !wasEnabled) {
-                registration =
-                    registerGesture(
-                        gestureManager,
-                        hapticFeedback,
-                        gestureConfiguration,
-                        newEnabledInAmbient,
-                        onGestureLabel,
-                        onGestureAvailable,
-                        onGesture,
-                    )
-            } else {
+            if (managerChanged || !oldIsEnabled) {
+                registration = registerGesture(gestureManager, hapticFeedback)
+            } else if (registrationChanged) {
                 // `oldConfig` is not passed: it is whatever the registration was made with.
                 val haptic = hapticFeedback
                 registration =
@@ -294,18 +327,16 @@ private class GestureNode(
                             gestureConfiguration = newConfig,
                             enabledInAmbient = newEnabledInAmbient,
                             onGestureLabel = newOnGestureLabel,
-                            onGestureAvailable = newOnGestureAvailable,
-                            onGesture = newOnGesture,
+                            onGestureAvailable = handleGestureAvailable,
+                            onGesture = handleGesture,
                             isActive = { localScreenIsActive },
                             size = { size },
                         )
                     }
             }
+            // Otherwise only the callbacks or the interaction source changed, which
+            // handleGestureAvailable and handleGesture already pick up.
         }
-
-        gestureConfiguration = newConfig
-        onGestureLabel = newOnGestureLabel
-        onGesture = newOnGesture
     }
 
     private fun updateCompositionLocals(reregister: Boolean) {
@@ -318,16 +349,7 @@ private class GestureNode(
             val newGestureManager = currentValueOf(LocalOneHandedGestureManager)
             if (reregister) {
                 unregisterGesture(gestureManager, registration)
-                registration =
-                    registerGesture(
-                        newGestureManager,
-                        hapticFeedback,
-                        gestureConfiguration,
-                        enabledInAmbient,
-                        onGestureLabel,
-                        onGestureAvailable,
-                        onGesture,
-                    )
+                registration = registerGesture(newGestureManager, hapticFeedback)
             }
             gestureManager = newGestureManager
         }
@@ -336,11 +358,6 @@ private class GestureNode(
     private fun registerGesture(
         manager: OneHandedGestureManager?,
         haptic: HapticFeedback?,
-        gestureConfiguration: OneHandedGestureConfiguration,
-        enabledInAmbient: Boolean,
-        onGestureLabel: String?,
-        onGestureAvailable: () -> Unit,
-        onGesture: suspend (centerOffset: Offset) -> Unit,
     ): OneHandedGestureManager.GestureRegistration? {
         if (!isEnabled || haptic == null) return null
 
@@ -349,8 +366,8 @@ private class GestureNode(
             gestureConfiguration = gestureConfiguration,
             enabledInAmbient = enabledInAmbient,
             onGestureLabel = onGestureLabel,
-            onGestureAvailable = onGestureAvailable,
-            onGesture = onGesture,
+            onGestureAvailable = handleGestureAvailable,
+            onGesture = handleGesture,
             isActive = { localScreenIsActive },
             size = { size },
         )
