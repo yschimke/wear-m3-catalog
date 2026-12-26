@@ -157,4 +157,5 @@ jobs:
       timeout-minutes: 60
     secrets:
       figma-token: ${{ secrets.FIGMA_TOKEN }}
+      coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
       publication-token: ${{ secrets.ARTIFACTS_TOKEN }}

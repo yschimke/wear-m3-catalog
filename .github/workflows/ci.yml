@@ -114,6 +114,9 @@ jobs:
       - uses: ./.github/actions/setup
         if: needs.changes.outputs.inert != 'true'
         with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # `:catalog` is a Kotlin Multiplatform module, so it has no `debug` application variant and
@@ -278,6 +281,9 @@ jobs:
       - uses: ./.github/actions/setup
         if: needs.changes.outputs.inert != 'true'
         with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # `test` does not reach `:catalog`: a KMP-Android module has no task by that name, only
       # `testAndroidHostTest`, so the catalog's render and template round-trip tests ran nowhere
@@ -333,6 +339,9 @@ jobs:
       - uses: ./.github/actions/setup
         if: env.RUN == 'true'
         with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - run: >
           ./gradlew :ui-builder-foundation-adapters:jvmTest :ui-builder-wear-adapters:jvmTest
@@ -358,6 +367,9 @@ jobs:
       - uses: ./.github/actions/setup
         if: needs.changes.outputs.inert != 'true'
         with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
           cache-read-only: 'true'
       - run: ./gradlew ktfmtCheck --stacktrace
         if: needs.changes.outputs.inert != 'true'
